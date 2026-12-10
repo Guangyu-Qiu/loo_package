@@ -1,6 +1,6 @@
 Package: looglm
 Type: Package
-Title: What the Package Does (Title Case)
+Title: Leave-One-Out Validation for Generalized Linear Models
 Version: 0.1.0
 Authors@R: c(
     person(
@@ -9,8 +9,18 @@ Authors@R: c(
       role = c("aut", "cre")
     )
   )
-Description: More about what it does (maybe more than one line).
-    Continuation lines should be indented.
-License: What license is it under?
+Description: Fits generalized linear models for leave-one-out prediction,
+    summarizes prediction errors, and provides access to full-data and
+    leave-one-out coefficient estimates. Supports serial and parallel execution.
+License: MIT + file LICENSE
 Encoding: UTF-8
-LazyData: true
+Imports:
+    graphics,
+    parallel,
+    stats,
+    utils
+Suggests:
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
+Config/roxygen2/version: 8.1.0
