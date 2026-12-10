@@ -1,0 +1,106 @@
+---
+title: "Leave-One-Out Validation with looglm"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Leave-One-Out Validation with looglm}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+In leave-one-out (LOO) validation, each row is predicted by a model trained
+on all other rows. `run_loo()` returns the held-out predictions in input row
+order. It also fits a separate full-data model for coefficient inference.
+
+```{r setup}
+library(looglm)
+set.seed(648)
+```
+
+## Three simulated outcomes
+
+Generate 500 observations in memory. The continuous and binary examples retain
+the original predictor distributions and generating coefficients. The count
+example gives observations different amounts of exposure.
+
+```{r simulation}
+n <- 500L
+x <- sim_data(n, list(
+  list(name = "x1", type = "norm", params = list(mean = 0, sd = 1)),
+  list(name = "x2", type = "norm", params = list(mean = 5, sd = 5)),
+  list(name = "x3", type = "pois", params = list(lambda = 3)),
+  list(name = "x4", type = "bernoulli", params = list(prob = 0.3)),
+  list(name = "x5", type = "unif", params = list(min = 0, max = 10))
+))
+X <- cbind(1, as.matrix(x))
+beta_cont <- c(1, 1, -0.5, 2, -2, 0.5)
+beta_binary <- c(-1, 0.3, -0.1, 0.3, -0.5, 0.1)
+continuous <- transform(x, y = drop(X %*% beta_cont) + rnorm(n))
+p <- plogis(drop(X %*% beta_binary))
+binary <- transform(x, y = rbinom(n, size = 1, prob = p))
+count <- transform(x, exposure = runif(n, 0.5, 3))
+count$y <- rpois(n, lambda = count$exposure * exp(0.3 + 0.25 * count$x1))
+```
+
+```{r fit}
+model <- y ~ x1 + x2 + x3 + x4 + x5
+continuous_loo <- run_loo(model, continuous)
+binary_loo <- run_loo(model, binary, family = binomial())
+count_loo <- run_loo(y ~ x1 + offset(log(exposure)), count, family = poisson())
+
+print(continuous_loo)
+print(binary_loo)
+print(count_loo)
+head(data.frame(
+  observed = binary_loo$observed,
+  probability = binary_loo$predicted,
+  sampled = binary_loo$sampled
+))
+```
+
+For binary outcomes, the package draws one Bernoulli label from each predicted
+probability and displays the fraction of sampled labels that differ from the
+observed labels. Use `set.seed()` before calling `run_loo()` to reproduce the
+draws. The sampled error rate evaluates the random labels. To evaluate the
+probabilities themselves, you can calculate the Brier score separately with
+`mean((binary_loo$predicted - binary_loo$observed)^2)`. Sampling adds
+variability and does not guarantee a smaller error.
+
+## Offsets, fitting weights, and result methods
+
+The offset has a fixed coefficient of one on the link scale. You can supply
+it in the model formula or as a row-aligned vector. Formula and argument
+offsets add together if both are supplied. Fitting weights affect estimation,
+while prediction metrics give each held-out row equal weight.
+
+```{r methods, fig.width=5, fig.height=3.5}
+small_count <- head(count, 30)
+weighted_count <- run_loo(
+  y ~ x1, small_count, family = poisson(),
+  offset = log(small_count$exposure), weights = rep(c(1, 2), 15)
+)
+summary(weighted_count)
+plot(weighted_count, bins = 8)
+
+coef(weighted_count)
+head(coef(weighted_count, type = "loo"), 3)
+vcov(weighted_count)
+confint(weighted_count)
+```
+
+The covariance and Wald confidence intervals describe the full-data GLM
+coefficients. The rows of the LOO coefficient matrix come from overlapping
+training sets.
+
+## Three outcomes in one real dataset
+
+`datasets::mtcars` contains 32 cars. Fuel economy (`mpg`) is continuous,
+transmission (`am`) is binary, and the number of carburetors (`carb`) is a
+count. These small models demonstrate the interface using vehicle weight
+(`wt`) as the predictor.
+
+```{r real-data}
+cars <- datasets::mtcars
+run_loo(mpg ~ wt, cars)
+run_loo(am ~ wt, cars, family = binomial())
+run_loo(carb ~ wt, cars, family = poisson())
+```
