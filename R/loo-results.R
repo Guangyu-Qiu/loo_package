@@ -75,12 +75,15 @@ new_loo_results <- function(formula, ncol, full_fit, observed, predicted,
          call. = FALSE)
   }
   errors <- if (is.null(sampled)) predicted - observed else sampled - observed
-  structure(list(
+  metrics <- if (is.null(sampled)) {
+    list(error_rate = NULL, mae = mean(abs(errors)), rmse = sqrt(mean(errors^2)))
+  } else {
+    list(error_rate = mean(sampled != observed))
+  }
+  structure(c(list(
     formula = formula, family = stats::family(full_fit), nrow = n, ncol = ncol,
     full_fit = full_fit, coefficients = coefficients,
     observed = observed, predicted = predicted, sampled = sampled, bias = errors,
-    error_rate = if (!is.null(sampled)) mean(sampled != observed),
-    mae = mean(abs(errors)), rmse = sqrt(mean(errors^2)),
     warnings = list(full = full_fit$loo_warnings, folds = fold_warnings)
-  ), class = "loo_results")
+  ), metrics), class = "loo_results")
 }
