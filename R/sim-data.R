@@ -1,4 +1,4 @@
-#' Simulate independent columns
+#' Simulate a dataset with independent columns
 #'
 #' @param n A positive integer giving the number of rows.
 #' @param specs A list with one specification per column. Each specification
