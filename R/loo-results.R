@@ -1,8 +1,9 @@
 #' Methods for leave-one-out results
 #'
 #' `print()` and `summary()` display the sampled classification error rate
-#' for binary outcomes, or MAE and RMSE for other outcomes. `plot()` plots the
-#' errors used in those metrics.
+#' for binary outcomes, or MAE and RMSE for other outcomes. For binary
+#' outcomes, `plot()` shows observed outcomes minus predicted probabilities.
+#' For other outcomes, it shows predicted minus observed values.
 #'
 #' @param x,object A `loo_results` object from [run_loo()].
 #' @param ... Extra arguments to [graphics::hist()] for `plot()`. Reserved
@@ -46,8 +47,9 @@ summary.loo_results <- function(object, ...) {
 #' @rdname loo_results
 #' @export
 plot.loo_results <- function(x, bins = 10L, ...) {
-  label <- if (is.null(x$sampled)) "Predicted - observed" else "Sampled label - observed"
-  invisible(graphics::hist(x$bias, breaks = bins, main = "LOO prediction errors",
+  errors <- if (is.null(x$sampled)) x$bias else x$observed - x$predicted
+  label <- if (is.null(x$sampled)) "Predicted - observed" else "Observed outcome - predicted probability"
+  invisible(graphics::hist(errors, breaks = bins, main = "LOO prediction errors",
                            xlab = label, ...))
 }
 
