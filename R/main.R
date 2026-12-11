@@ -74,6 +74,8 @@ run_loo <- function(formula, data, family = "gaussian", link = NULL,
     stop("weights must contain one finite nonnegative value per row and at least one positive value.",
          call. = FALSE)
   }
+  # we fit the full dataset once in case user want to see the coefficient estimates
+  # or covariance structure
   full_fit <- fit_loo_row(NULL, formula, data, family, weights)
   observed <- stats::model.response(stats::model.frame(full_fit))
   if (!is.numeric(observed) || !is.null(dim(observed)) ||
@@ -106,6 +108,7 @@ run_loo <- function(formula, data, family = "gaussian", link = NULL,
   }
   predicted <- vapply(folds, function(fold) fold$predicted, numeric(1))
   coefficients <- do.call(rbind, lapply(folds, function(fold) fold$coefficients))
+  # for binary outcome: Bernoulli sampling
   sampled <- if (is_binary) stats::rbinom(n, size = 1, prob = predicted)
   new_loo_results(formula, ncol(data), full_fit, observed,
                   predicted, coefficients, sampled,
@@ -116,6 +119,7 @@ run_loo <- function(formula, data, family = "gaussian", link = NULL,
 fit_loo_row <- function(i, formula, data, family, weights) {
   full <- is.null(i)
   label <- if (full) "Full-data model" else sprintf("LOO row %d", i)
+  # leave this row out as training set
   training <- if (full) data else data[-i, , drop = FALSE]
   args <- list(formula = formula, data = training, family = family,
                na.action = stats::na.fail, singular.ok = FALSE)
