@@ -4,8 +4,8 @@ Title: Leave-One-Out Validation for Generalized Linear Models
 Version: 0.1.0
 Authors@R: c(
     person(
-      "Jane", "Doe",
-      email = "jane@example.com",
+      "Guangyu", "Qiu",
+      email = "guangyu.qiu@utah.edu",
       role = c("aut", "cre")
     )
   )
@@ -15,12 +15,16 @@ Description: Fits generalized linear models for leave-one-out prediction,
 License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
+Depends:
+    R (>= 3.5.0)
 Imports:
     graphics,
     parallel,
     stats
 Suggests:
     knitr,
-    rmarkdown
+    rmarkdown,
+    testthat (>= 3.0.0)
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.0
+Config/testthat/edition: 3
