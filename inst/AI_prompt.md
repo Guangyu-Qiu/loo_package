@@ -1,0 +1,6 @@
+1: for binary outcomes, we will output the result as both probabilities and sample 0/1 (not by simply rounding the probabilities, but by performing an additional binomial distribution sample based on prob) and output the error rate (MAE basically), but not RMSE.
+2: igrate the plotting code from ggplot to base R, and check whether the package itself depends on any other external packages (I thing not, but please check).
+3: allow the user to include offset and weight arguments.
+4: use coef() instead of fit$coefficient, and define vcov.loo_results() and coef.loo_results() (which return the confidence intervals and parameter estimates, respectively).
+5: Also provide a separate function for constructing the loo_results object. This way, we can incorporate validators and leverage it in other locations in the future.
+6: Create a new function called sim_data, where the user inputs the number of rows and specifies the distribution types and their means/SDs for each parameter, supporting five distributions: norm, unif, poi, Bernoulli, and binom. My view is that the user should input a list or dictionary containing three components: name (a string), type, and parameters. The challenge here is that Poisson and Bernoulli distributions have only one parameter, while Binomial and Uniform have two; therefore, we should allow this third component to have varying lengths.

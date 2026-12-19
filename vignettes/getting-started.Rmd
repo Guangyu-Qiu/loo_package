@@ -1,106 +1,176 @@
 ---
-title: "Leave-One-Out Validation with looglm"
+title: "Leave-One-Out Validation in Practice"
+author: "Guangyu Qiu"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Leave-One-Out Validation with looglm}
+  %\VignetteIndexEntry{Leave-One-Out Validation in Practice}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-In leave-one-out (LOO) validation, each row is predicted by a model trained
-on all other rows. `run_loo()` returns the held-out predictions in input row
-order. It also fits a separate full-data model for coefficient inference.
+## Installation
+
+From the package source directory, build the package and install the resulting
+source archive from a terminal:
+
+```sh
+R CMD build .
+R CMD INSTALL looglm_0.1.0.tar.gz
+```
 
 ```{r setup}
 library(looglm)
 set.seed(648)
 ```
 
-## Three simulated outcomes
+## Specifying a model
 
-Generate 500 observations in memory. The continuous and binary examples retain
-the original predictor distributions and generating coefficients. The count
-example gives observations different amounts of exposure.
+The main function, `run_loo()`, takes a two-sided `formula` and a data frame.
+For example, `y ~ x + z + offset(log(exposure))` models `y` using `x` and
+`z`, with a fixed offset on the link scale. The optional `weights` argument
+supplies one fitting weight per row. Use `family` and `link` to choose a
+supported combination; `link = NULL` selects the default.
 
-```{r simulation}
-n <- 500L
-x <- sim_data(n, list(
-  list(name = "x1", type = "norm", params = list(mean = 0, sd = 1)),
-  list(name = "x2", type = "norm", params = list(mean = 5, sd = 5)),
-  list(name = "x3", type = "pois", params = list(lambda = 3)),
-  list(name = "x4", type = "bernoulli", params = list(prob = 0.3)),
-  list(name = "x5", type = "unif", params = list(min = 0, max = 10))
-))
-X <- cbind(1, as.matrix(x))
-beta_cont <- c(1, 1, -0.5, 2, -2, 0.5)
-beta_binary <- c(-1, 0.3, -0.1, 0.3, -0.5, 0.1)
-continuous <- transform(x, y = drop(X %*% beta_cont) + rnorm(n))
-p <- plogis(drop(X %*% beta_binary))
-binary <- transform(x, y = rbinom(n, size = 1, prob = p))
-count <- transform(x, exposure = runif(n, 0.5, 3))
-count$y <- rpois(n, lambda = count$exposure * exp(0.3 + 0.25 * count$x1))
+| Family | Supported links | Default |
+|:--|:--|:--|
+| `"gaussian"` | `"identity"`, `"log"`, `"inverse"` | `"identity"` |
+| `"binomial"` | `"logit"`, `"probit"`, `"cauchit"`, `"log"`, `"identity"`, `"cloglog"` | `"logit"` |
+| `"poisson"` | `"log"`, `"identity"`, `"sqrt"` | `"log"` |
+
+## Input errors
+
+The following examples demonstrate input validation. Each call produces an
+error explaining the invalid input.
+
+```{r input-errors, error=TRUE}
+error_data <- data.frame(pain = c(-1, 0, 1), eGFR = c(0, 1, -1))
+
+# The formula has no outcome on the left-hand side.
+run_loo(~ eGFR, error_data)
+
+# Gamma is not a supported family.
+run_loo(pain ~ eGFR, error_data, family = "gamma")
+
+# The logit link is not supported for the Poisson family.
+run_loo(pain ~ eGFR, error_data, family = "poisson", link = "logit")
+
+# Three observations require three fitting weights.
+run_loo(pain ~ eGFR, error_data, weights = c(1, 2))
 ```
+
+## Simulate 500 observations
+
+Use `sim_data()` to generate five covariates: two normal variables, one
+Poisson variable, one Bernoulli variable, and one uniform variable. We then
+generate a count outcome from a Poisson distribution. The coefficients and
+intercept describe its log mean.
+
+```{r predictor-specs}
+specs <- list(
+  list(name = "eGFR", type = "norm", params = list(mean = 0, sd = 1)),
+  list(name = "fatigue", type = "norm", params = list(mean = 5, sd = 5)),
+  list(name = "visits", type = "pois", params = list(lambda = 3)),
+  list(name = "sex", type = "bernoulli", params = list(prob = 0.3)),
+  list(name = "activity", type = "unif", params = list(min = 0, max = 10))
+)
+```
+
+Each predictor needs one coefficient; supplying only two produces an error:
+
+```{r simulation-error, error=TRUE}
+sim_data(500, specs, outcome = "count", beta = c(0.3, -0.1))
+```
+
+```{r simulate}
+data <- sim_data(
+  n = 500, specs = specs, outcome = "count",
+  beta = c(0.3, -0.1, 0.3, -0.5, 0.1), intercept = -1
+)
+```
+
+## Inspect the data
+
+There should be 500 rows and six columns: five predictors and the outcome
+`y`. Compare the sample means and standard deviations with the population
+values below; random samples will not match them exactly.
+
+```{r inspect}
+dim(data)
+head(data, 3)
+predictors <- subset(data, select = -y)
+round(rbind(mean = sapply(predictors, mean), sd = sapply(predictors, sd)), 2)
+summary(data$y)
+```
+
+| Population value | eGFR | Fatigue | Visits | Sex | Activity |
+|:--|--:|--:|--:|--:|--:|
+| Mean | 0 | 5 | 3 | 0.30 | 5 |
+| SD | 1 | 5 | 1.73 | 0.46 | 2.89 |
+
+## Run leave-one-out validation
+
+Each row is predicted using a Poisson model fitted to all other rows.
+`run_loo()` returns a `loo_results` object.
 
 ```{r fit}
-model <- y ~ x1 + x2 + x3 + x4 + x5
-continuous_loo <- run_loo(model, continuous)
-binary_loo <- run_loo(model, binary, family = binomial())
-count_loo <- run_loo(y ~ x1 + offset(log(exposure)), count, family = poisson())
-
-print(continuous_loo)
-print(binary_loo)
-print(count_loo)
-head(data.frame(
-  observed = binary_loo$observed,
-  probability = binary_loo$predicted,
-  sampled = binary_loo$sampled
-))
+result <- run_loo(y ~ ., data, family = "poisson")
+class(result)
 ```
 
-For binary outcomes, the package draws one Bernoulli label from each predicted
-probability and displays the fraction of sampled labels that differ from the
-observed labels. Use `set.seed()` before calling `run_loo()` to reproduce the
-draws. The sampled error rate evaluates the random labels. To evaluate the
-probabilities themselves, you can calculate the Brier score separately with
-`mean((binary_loo$predicted - binary_loo$observed)^2)`. Sampling adds
-variability and does not guarantee a smaller error.
+## Inspect the result
 
-## Offsets, fitting weights, and result methods
+`print()` displays the mean absolute error (MAE) and root mean squared error
+(RMSE) of the held-out predictions. `summary()` also displays the formula,
+data dimensions, family, and link. `coef()` returns the full-data model's
+coefficients by default; `type = "loo"` returns one row of coefficients for
+each leave-one-out fit.
 
-The offset has a fixed coefficient of one on the link scale. You can supply
-it in the model formula or as a row-aligned vector. Formula and argument
-offsets add together if both are supplied. Fitting weights affect estimation,
-while prediction metrics give each held-out row equal weight.
-
-```{r methods, fig.width=5, fig.height=3.5}
-small_count <- head(count, 30)
-weighted_count <- run_loo(
-  y ~ x1, small_count, family = poisson(),
-  offset = log(small_count$exposure), weights = rep(c(1, 2), 15)
-)
-summary(weighted_count)
-plot(weighted_count, bins = 8)
-
-coef(weighted_count)
-head(coef(weighted_count, type = "loo"), 3)
-vcov(weighted_count)
-confint(weighted_count)
+```{r methods}
+print(result)
+summary(result)
+round(coef(result), 3)
+head(round(coef(result, type = "loo"), 3))
 ```
 
-The covariance and Wald confidence intervals describe the full-data GLM
-coefficients. The rows of the LOO coefficient matrix come from overlapping
-training sets.
+The generating coefficients are intercept **-1.00**, eGFR **0.30**, fatigue
+**-0.10**, visits **0.30**, sex **-0.50**, and activity **0.10**. Estimated
+coefficients vary across samples and leave-one-out fits.
 
-## Three outcomes in one real dataset
+`plot()` displays a histogram of prediction errors (predicted minus observed
+for this count outcome).
 
-`datasets::mtcars` contains 32 cars. Fuel economy (`mpg`) is continuous,
-transmission (`am`) is binary, and the number of carburetors (`carb`) is a
-count. These small models demonstrate the interface using vehicle weight
-(`wt`) as the predictor.
+```{r diagnostic, fig.width=6, fig.height=3.5}
+plot(result, bins = 30)
+```
 
-```{r real-data}
-cars <- datasets::mtcars
-run_loo(mpg ~ wt, cars)
-run_loo(am ~ wt, cars, family = binomial())
-run_loo(carb ~ wt, cars, family = poisson())
+## Real data: infant birth weight
+
+The package includes `birthwt` from MASS, containing 189 records collected at
+Baystate Medical Center. There are no missing values. We use the continuous
+birth weight `bwt` (grams) as the outcome, with maternal age, weight, and
+smoking status as predictors. See `?birthwt` for all variable descriptions.
+
+```{r real-data-inspect}
+births <- looglm::birthwt
+dim(births)
+head(births, 3)
+colSums(is.na(births))
+summary(births[c("bwt", "age", "lwt", "smoke")])
+```
+
+Fit a Gaussian model and use the same result methods as above. The metrics
+describe prediction errors in grams; the coefficients come from the full-data
+fit or, with `type = "loo"`, from the individual training sets.
+
+```{r real-data-fit}
+birth_result <- run_loo(bwt ~ age + lwt + smoke, births, family = "gaussian")
+class(birth_result)
+print(birth_result)
+summary(birth_result)
+round(coef(birth_result), 3)
+head(round(coef(birth_result, type = "loo"), 3))
+```
+
+```{r real-data-plot, fig.width=6, fig.height=3.5}
+plot(birth_result, bins = 20)
 ```

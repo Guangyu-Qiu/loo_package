@@ -1,0 +1,88 @@
+---
+title: "Leave-One-Out Validation in Practice"
+author: "Guangyu Qiu"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(looglm)
+set.seed(648)
+error_data <- data.frame(pain = c(-1, 0, 1),
+                         eGFR = c(0, 1, -1))
+```
+
+```{r predictor-specs, include=FALSE}
+specs <- list(
+  list(name = "eGFR", type = "norm", params = list(mean = 0, sd = 1)),
+  list(name = "fatigue", type = "norm", params = list(mean = 5, sd = 5)),
+  list(name = "visits", type = "pois", params = list(lambda = 3)),
+  list(name = "sex", type = "bernoulli", params = list(prob = 0.3)),
+  list(name = "activity", type = "unif", params = list(min = 0, max = 10))
+)
+```
+
+## Input errors
+
+```{r input-errors, error=TRUE}
+run_loo(~ eGFR, error_data)
+run_loo(pain ~ eGFR, error_data, family = "gamma")
+run_loo(pain ~ eGFR, error_data, family = "poisson", link = "logit")
+run_loo(pain ~ eGFR, error_data, weights = c(1, 2))
+sim_data(500, specs, outcome = "cont", beta = c(0.3, -0.1))
+```
+
+## Simulate 500 observations
+
+Outcome: change in pain score from baseline. Negative values indicate improvement. eGFR is standardized, and sex is coded 0/1.
+
+```{r show-predictor-specs, ref.label='predictor-specs', eval=FALSE}
+```
+
+```{r simulate}
+data <- sim_data(
+  n = 500, specs = specs, outcome = "cont",
+  beta = c(0.3, -0.1, 0.3, -0.5, 0.1), intercept = -1
+)
+names(data)[ncol(data)] <- "pain"
+```
+
+## Inspect the data
+
+```{r inspect}
+dim(data)
+head(data, 3)
+predictors <- subset(data, select = -pain)
+round(rbind(mean = sapply(predictors, mean), sd = sapply(predictors, sd)), 2)
+```
+
+| Population value | eGFR | Fatigue | Visits | Sex | Activity |
+|:--|--:|--:|--:|--:|--:|
+| Mean | 0 | 5 | 3 | 0.30 | 5 |
+| SD | 1 | 5 | 1.73 | 0.46 | 2.89 |
+
+```{r outcome-summary}
+summary(data$pain)
+```
+
+## Run leave-one-out validation
+
+```{r fit}
+result <- run_loo(pain ~ ., data, family = "gaussian")
+class(result)
+```
+
+## Inspect the result
+
+```{r methods}
+print(result)
+summary(result)
+round(coef(result), 3)
+head(round(coef(result, type = "loo"), 3))
+```
+
+True coefficients in the same order: intercept **−1.00**, eGFR **0.30**, fatigue **−0.10**, visits **0.30**, sex **−0.50**, activity **0.10**.
+
+```{r diagnostic, fig.width=6, fig.height=3.5}
+plot(result, bins = 30)
+```
+

@@ -1,21 +1,22 @@
-#' Patient-level seizure counts from an epilepsy trial
+#' Risk factors associated with low infant birth weight
 #'
-#' The trial recorded seizures for eight weeks before treatment and during
-#' four two-week follow-up periods after assignment to progabide or placebo.
-#' The four follow-up counts were added for each patient, so one row can be
-#' held out per patient in leave-one-out validation.
+#' Birth weight and maternal characteristics for 189 observations collected
+#' at Baystate Medical Center in 1986. There are no missing values.
 #'
-#' @format A data frame with 59 rows and 5 columns:
+#' @format A data frame with 189 rows and 10 columns:
 #' \describe{
-#'   \item{subject}{Patient identifier.}
-#'   \item{trt}{Treatment group: placebo or progabide.}
-#'   \item{base}{Number of seizures during the eight-week baseline period.}
-#'   \item{age}{Age in years.}
-#'   \item{y}{Total number of seizures during the eight-week follow-up.}
+#'   \item{low}{Indicator of birth weight below 2.5 kg.}
+#'   \item{age}{Mother's age in years.}
+#'   \item{lwt}{Mother's weight in pounds at the last menstrual period.}
+#'   \item{race}{Mother's race: 1 = white, 2 = black, 3 = other.}
+#'   \item{smoke}{Indicator of smoking during pregnancy.}
+#'   \item{ptl}{Number of previous premature labours.}
+#'   \item{ht}{Indicator of a history of hypertension.}
+#'   \item{ui}{Indicator of uterine irritability.}
+#'   \item{ftv}{Number of physician visits during the first trimester.}
+#'   \item{bwt}{Birth weight in grams.}
 #' }
-#' @source Aggregated from `epil` in MASS 7.3-65,
-#'   \url{https://stat.ethz.ch/R-manual/R-devel/library/MASS/html/epil.html}.
-#'   Thall, P. F. and Vail, S. C. (1990). Some covariance models for
-#'   longitudinal count data with over-dispersion. Biometrics 46, 657--671.
+#' @source `birthwt` in MASS, \url{https://stat.ethz.ch/R-manual/R-devel/library/MASS/html/birthwt.html}.
+#'   Hosmer, D. W. and Lemeshow, S. (1989), Applied Logistic Regression.
 #'   MASS is distributed under GPL-2 or GPL-3.
-"epil"
+"birthwt"

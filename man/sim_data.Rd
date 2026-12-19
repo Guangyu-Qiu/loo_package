@@ -2,34 +2,63 @@
 % Please edit documentation in R/sim-data.R
 \name{sim_data}
 \alias{sim_data}
-\title{Simulate independent columns}
+\title{Simulate predictors and an optional outcome}
 \usage{
-sim_data(n, specs)
+sim_data(
+  n,
+  specs,
+  outcome = NULL,
+  beta = NULL,
+  intercept = 0,
+  noise_sd = NULL,
+  offset = NULL
+)
 }
 \arguments{
 \item{n}{A positive integer giving the number of rows.}
 
-\item{specs}{A list with one specification per column. Each specification
+\item{specs}{A list with one specification per predictor. Each specification
 has a character `name`, a character `type`, and a named list `params`.
 Supported types and their required parameters are `"norm"` (mean, sd),
 `"unif"` (min, max), `"pois"` (lambda), `"bernoulli"` (prob), and
 `"binom"` (size, prob). Bernoulli is binomial with size fixed at one.}
+
+\item{outcome}{Use `"cont"` for a continuous outcome, `"binary"` for a
+0/1 outcome, or `"count"` for counts. With `NULL`, return predictors only.}
+
+\item{beta}{A numeric vector with one coefficient per predictor, in the
+order of `specs`. Required when `outcome` is set.}
+
+\item{intercept}{The intercept, given separately from `beta`. Defaults to zero.}
+
+\item{noise_sd}{Standard deviation of additional normal noise. The default
+is 1 for continuous outcomes and no additional noise for binary or count
+outcomes. For binary and count outcomes, noise enters before the inverse link.}
+
+\item{offset}{Optional numeric vector of length `n` added to the linear
+predictor. For example, use log exposure for a count outcome.}
 }
 \value{
-A data frame with `n` rows and columns in specification order.
+A data frame with `n` rows and predictors in specification order.
+  If requested, the outcome is added as the final column, `y`.
 }
 \description{
-Simulate independent columns
+Simulate predictors and an optional outcome
 }
 \details{
-Each parameter must be a single finite number. Use `set.seed()`
-  before calling this function to reproduce the draws.
+The continuous outcome is the linear predictor plus normal noise.
+  Binary outcomes are drawn from a Bernoulli distribution with probability
+  `plogis(eta)`, and counts from a Poisson distribution with mean `exp(eta)`,
+  where `eta` is the linear predictor including any offset or extra noise.
+  Use `set.seed()` before calling this function to reproduce the draws.
 }
 \examples{
 set.seed(648)
-sim_data(50, list(
+predictors <- list(
   list(name = "age", type = "norm", params = list(mean = 50, sd = 8)),
   list(name = "events", type = "pois", params = list(lambda = 3)),
   list(name = "treated", type = "bernoulli", params = list(prob = 0.3))
-))
+)
+sim_data(50, predictors, outcome = "binary",
+         beta = c(0.02, 0.1, -0.4), intercept = -1)
 }

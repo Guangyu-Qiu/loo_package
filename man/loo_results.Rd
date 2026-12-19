@@ -41,8 +41,9 @@ matrix of leave-one-out coefficients, in input row order.}
 }
 \description{
 `print()` and `summary()` display the sampled classification error rate
-for binary outcomes, or MAE and RMSE for other outcomes. `plot()` plots the
-errors used in those metrics.
+for binary outcomes, or MAE and RMSE for other outcomes. For binary
+outcomes, `plot()` shows observed outcomes minus predicted probabilities.
+For other outcomes, it shows predicted minus observed values.
 }
 \details{
 `confint()` uses the default Wald method with the full-data

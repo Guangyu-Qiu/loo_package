@@ -14,11 +14,11 @@ Description: Fits generalized linear models for leave-one-out prediction,
     leave-one-out coefficient estimates. Supports serial and parallel execution.
 License: MIT + file LICENSE
 Encoding: UTF-8
+LazyData: true
 Imports:
     graphics,
     parallel,
-    stats,
-    utils
+    stats
 Suggests:
     knitr,
     rmarkdown

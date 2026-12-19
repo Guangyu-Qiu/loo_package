@@ -7,48 +7,56 @@
 run_loo(
   formula,
   data,
-  family = stats::gaussian,
+  family = "gaussian",
   link = NULL,
   workers = 1L,
-  weights = NULL,
-  offset = NULL
+  weights = NULL
 )
 }
 \arguments{
-\item{formula}{A model formula with a single numeric response.}
+\item{formula}{A two-sided formula, with one numeric outcome on the left
+of `~` and predictors on the right, for example `y ~ x1 + x2`.
+An intercept is included by default. Use `0 +` to omit it, `.` for
+remaining data columns, and `offset(log(exposure))` for an offset.}
 
-\item{data}{A complete data frame with at least three rows.}
+\item{data}{A data frame with at least three rows. Variables used in the
+formula must not have missing values. Unused columns may contain missing
+values.}
 
-\item{family}{A GLM family function or family object.}
+\item{family}{One of `"gaussian"`, `"binomial"`, or `"poisson"`.
+Binomial outcomes must be numeric 0 or 1; Poisson outcomes must be
+nonnegative counts.}
 
-\item{link}{A link name when supplying a family function. The default
-`NULL` uses the family's default link.}
+\item{link}{A link name supported by the chosen family, or `NULL` to use
+its default. Gaussian: `"identity"` (default), `"log"`, `"inverse"`;
+binomial: `"logit"` (default), `"probit"`, `"cauchit"`, `"log"`,
+`"identity"`, `"cloglog"`; Poisson: `"log"` (default), `"identity"`,
+`"sqrt"`.}
 
 \item{workers}{Number of R workers. One runs serially.}
 
 \item{weights}{Optional finite nonnegative numeric fitting weights in data
 row order. Prediction metrics give each row equal weight.}
-
-\item{offset}{Optional finite numeric offset in data row order. This is
-added to any offset specified in the formula.}
 }
 \value{
 A `loo_results` object. `observed` and `predicted` are in input row
   order, and `coefficients` contains one row per leave-one-out fit.
   For binomial models with numeric 0/1 outcomes, `predicted` contains
-  probabilities and `sampled` contains one Bernoulli draw per probability.
-  `error_rate`, `mae`, and `rmse` then score the sampled labels. For other
-  families, `mae` and `rmse` score the response-scale predictions.
+  probabilities and `sampled` contains one Bernoulli draw.
+  For binary outcomes, `error_rate` is the proportion of sampled labels
+  that differ from the observed outcomes. For other outcomes, `mae` and
+  `rmse` measure the difference between predicted and observed values.
 }
 \description{
 Each input row is predicted by a model fitted on all other rows.
 }
 \details{
-Binomial fits consume random numbers after all folds finish.
-  Use `set.seed()` to reproduce the sampled labels. Each fold uses a
+For binary outcomes, a 0 or 1 is randomly drawn from each LOO predicted probability.
+  Use `set.seed()` before `run_loo()` to reproduce the draws. Each fold uses a
   separate fit and the model must be estimable in every training set.
 }
 \examples{
-result <- run_loo(mpg ~ wt, datasets::mtcars)
+result <- run_loo(low ~ age + lwt + smoke, looglm::birthwt,
+                  family = "binomial")
 print(result)
 }

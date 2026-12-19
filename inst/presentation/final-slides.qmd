@@ -1,0 +1,155 @@
+---
+title: "looglm: A package for Leave-One-Out Cross Validation in GLMs"
+subtitle: "PHS 7045 Final Project"
+author: "Guangyu Qiu"
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    embed-resources: true
+    width: 1280
+    height: 720
+---
+
+## Leave-one-out cross-validation
+
+Cross-validation evaluates held-out predictions to reduce optimism from testing a model on its training data. **Leave-one-out (LOO)** keeps $n-1$ subjects for each fit, which helps when data are limited.
+
+| Round | Fit on these subjects | Predict this subject |
+|:--|:--|:--|
+| 1 | 2, 3, …, $n$ | [**1**]{style="color:#115e59"} |
+| 2 | 1, 3, …, $n$ | [**2**]{style="color:#115e59"} |
+| ⋮ | ⋮ | ⋮ |
+| $n$ | 1, 2, …, $n-1$ | [**$n$**]{style="color:#115e59"} |
+
+::: {style="text-align:center; color:#115e59; margin-top:0.85em; font-size:0.9em;"}
+**Hold out one subject** &nbsp;→&nbsp; **Fit on the rest** &nbsp;→&nbsp; **Predict the held-out subject**
+:::
+
+::: {.notes}
+Allow about 2 minutes. Evaluating on the same data after fitting can give an overly optimistic estimate. Cross-validation evaluates a model or modeling procedure using observations kept out of its training fits. The held-out subject's predictors are used at prediction time and their outcome is used for scoring. Repeat until every subject has one prediction. If the CV results are used to choose the model after the fact, a separate evaluation is needed for the selected model.
+:::
+
+## How do we score the held-out predictions?
+
+**Continuous and count outcomes**
+
+<small>For each subject, $e_i = \hat y_i-y_i$.</small>
+
+::: {.columns}
+::: {.column width="50%"}
+<small>**Mean absolute error (MAE)**</small>
+
+$$\mathrm{MAE}=\frac{1}{n}\sum_{i=1}^n |e_i|$$
+:::
+::: {.column width="50%"}
+<small>**Root mean squared error (RMSE)**</small>
+
+$$\mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_{i=1}^n e_i^2}$$
+:::
+:::
+
+**Binary outcomes**
+
+$$\text{Error rate}=
+\frac{\text{Number of incorrect sampled labels}}
+     {\text{Number of observations}}$$
+
+::: {.notes}
+Allow about 1 minute. MAE averages absolute errors. RMSE squares the errors before averaging, so a few large misses matter more. For each subject, draw a 0 or 1 using the predicted probability and compare the draw with the observed label.
+:::
+
+## At the midterm
+
+- Implemented the core LOO workflow for generalized linear models.
+- Generated continuous and binary examples to check the results.
+- Used a result object with methods for printing, summarizing, and plotting.
+
+::: {.notes}
+Allow about 1 minute. The midterm was an R script. It simulated 50 observations and used the results to illustrate the basic workflow and methods.
+:::
+
+## Three parts of the package
+
+| Part | Purpose |
+|:--|:--|
+| **run_loo()** | Run leave-one-out validation for a GLM |
+| **sim_data()** | Create simulated data for examples |
+| **Result methods** | Display prediction statistics, plot errors, and inspect coefficients |
+
+::: {.notes}
+The result methods are used after running the analysis. Briefly introduce the three parts before showing the inputs and outputs of each.
+:::
+
+## What goes into run_loo() and what comes out?
+
+::: {style="font-size: 0.88em; line-height: 1.12;"}
+**Input**
+
+- A data frame, model formula, and family (Gaussian, binomial, or Poisson)
+- Optional link, fitting weights, and number of workers
+
+**What it does**
+
+- Refits the GLM with one row left out and predicts that row, repeating for every row.
+
+**Output**
+
+- A result object with observed outcomes, LOO predictions, sampled binary labels, and prediction statistics
+- The full-data model and the coefficients from each LOO fit
+:::
+
+::: {.notes}
+Allow about 1 minute. The family can be Gaussian, binomial, or Poisson. A formula can also include an offset. The result stores observed values, held-out predictions, and sampled labels for binary outcomes. It includes the full-data fit and the coefficients from each leave-one-out fit.
+:::
+
+## sim_data() creates practice data
+
+::: {style="font-size: 0.88em; line-height: 1.12;"}
+**Input**
+
+- Number of rows
+- For each predictor: name, distribution, and parameters
+- Outcome type and one coefficient per predictor
+
+**What it does**
+
+- Draws predictors and generates the outcome from their weighted sum.
+
+<small>Normal, uniform, Poisson, Bernoulli, or binomial</small>
+
+**Output**
+
+- A data frame with predictors and an outcome column
+:::
+
+::: {.notes}
+Allow about 45 seconds. Predictor distributions include normal, uniform, Poisson, Bernoulli, and binomial. The outcome can be continuous, binary, or a count. The live example generates all predictors and a continuous outcome in one call.
+:::
+
+## What can you do with a result object?
+
+| Method | What it shows |
+|:--|:--|
+| **print()** | Prediction statistics |
+| **summary()** | Formula, data size, family, link, and prediction statistics |
+| **plot()** | Distribution of held-out prediction errors |
+| **coef()** | Coefficients from the full-data fit or from each LOO fit |
+| **vcov() and confint()** | Full-data coefficient covariance and Wald intervals |
+
+::: {.notes}
+Allow about 45 seconds. Show what the audience will see in the live demo. The coefficient intervals describe the full-data model, while prediction statistics come from the held-out predictions.
+:::
+
+## What changed after the midterm?
+
+**New features**
+
+- Simulated data helper
+- Binary label sampling
+- Explicit family and link choices, clearer error messages, and fitting weights
+- Slurm demo on CHPC
+
+::: {.notes}
+Allow about 1 minute. Then switch to the live demo for roughly 5 minutes. Show the validation errors and the simulated change in pain score. Finish with the Slurm job and HTML summary in roughly 2 minutes.
+:::

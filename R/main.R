@@ -30,8 +30,8 @@
 #'   Use `set.seed()` before `run_loo()` to reproduce the draws. Each fold uses a
 #'   separate fit and the model must be estimable in every training set.
 #' @examples
-#' result <- run_loo(y ~ trt + age + log(base), looglm::epil,
-#'                   family = "poisson")
+#' result <- run_loo(low ~ age + lwt + smoke, looglm::birthwt,
+#'                   family = "binomial")
 #' print(result)
 #' @export
 run_loo <- function(formula, data, family = "gaussian", link = NULL,
